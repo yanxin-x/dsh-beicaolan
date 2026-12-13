@@ -146,3 +146,30 @@ plugin_manager set_bundle  target=@local/dsh-sitter  enabled=true
 （`ds-harness-remote 0.6.4` 就是这么被挡下来的，它的范围全部截止在 `<0.3.0-0`）。
 
 确实需要新范围时，务必带上对应版本的预发布 comparator（如 `>=0.3.0-0`）。
+
+## 用户数据保护（吉吉币是这个项目最重要的数据）
+
+### 九重措施
+
+| # | 措施 | 作用 |
+|---|---|---|
+| 1 | **物理隔离** | 数据在 `~/.dsh/dsh-sitter/`，插件在 `node_modules/@local/dsh-sitter/`，两个目录不重叠 |
+| 2 | **更新只换代码** | `remove_bundle` / `install_bundle` 只动插件包与 profile 的 package.json，不碰数据目录 |
+| 3 | **原子写** | 先写 `coins.json.tmp` 再 `rename`，进程被杀/断电不会留下半截 JSON |
+| 4 | **滚动备份** | 每次写之前把上一版留成 `coins.json.bak` |
+| 5 | **每日快照** | 每天首次写入再留一份 `coins.<日期>.json`，可回溯 |
+| 6 | **三级读回退** | 主文件 → `.bak` → 进程内最后快照；**任何回退都只读不写** |
+| 7 | **不清零** | 旧实现在解析失败时返回 `total:0` 并写回 = 永久清空；现已彻底移除这条路径 |
+| 8 | **更新前快照** | `update_plugin.mjs` 把 coins 内容存到 `06_backups/userdata-latest.json` |
+| 9 | **更新后校验** | `--verify` 比对 `total` 与备份是否一致，不一致会告警 |
+
+### 破坏性实测（2026-12-13）
+
+把 `coins.json` 截断成半截 JSON 后读接口：
+
+```
+total=1026  spent=550  余额=476  解锁=5 套    ← 从 .bak 恢复，没有清零
+日志：主文件损坏或不存在，已从 coins.json.bak 读取（未覆盖主文件）
+```
+
+修复主文件后再读两次，数值稳定不变。

@@ -315,16 +315,62 @@ function bumpReminder() {
 const COIN_FILE = path.join(CONFIG_DIR, 'coins.json');
 const COIN_PER_MIN = 10;      // 每 10 分钟学习 = 1 枚吉吉币
 
+// ─────── 用户数据落盘的三重保护（吉吉币是这个项目最重要的数据）───────
+// 1) 原子写：先写 .tmp 再 rename。同目录 rename 在 NTFS 上是原子的，
+//    进程被杀 / 断电都不会留下半截 JSON（旧实现直接 writeFileSync，有截断风险）。
+// 2) 滚动备份：每次写之前把上一版留成 .bak；另外每天首次写入再留一份带日期的快照。
+// 3) 读失败绝不清零：旧实现在 catch 里返回 total:0，随后 settleCoins 会把 0 写回去，
+//    等于一次解析失败就永久清空余额。现在改为「主文件 → .bak → 内存快照」三级回退，
+//    并且任何一级回退都只读不写。
+const _lastCoins = { value: null };
+
+function _coinsLog(msg) {
+  try {
+    fs.mkdirSync(CONFIG_DIR, { recursive: true });
+    fs.appendFileSync(path.join(CONFIG_DIR, 'handler-error.log'),
+      '[' + new Date().toISOString() + '] [coins] ' + msg + '\n');
+  } catch { /* ignore */ }
+}
+
+function _readJsonOrNull(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+function _atomicWriteCoins(v) {
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  const tmp = COIN_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(v), 'utf8');
+  if (fs.existsSync(COIN_FILE)) {
+    try { fs.copyFileSync(COIN_FILE, COIN_FILE + '.bak'); } catch { /* ignore */ }
+    const daily = path.join(CONFIG_DIR, 'coins.' + dayKey() + '.json');
+    try { if (!fs.existsSync(daily)) fs.copyFileSync(COIN_FILE, daily); } catch { /* ignore */ }
+  }
+  fs.renameSync(tmp, COIN_FILE);   // 原子替换
+}
+
 function readCoins() {
-  try { return JSON.parse(fs.readFileSync(COIN_FILE, 'utf8')); }
-  catch { return { day: dayKey(), minutes: 0, total: 0, spent: 0, unlocked: [] }; }
+  const fresh = _readJsonOrNull(COIN_FILE);
+  if (fresh && typeof fresh === 'object') { _lastCoins.value = fresh; return fresh; }
+
+  const bak = _readJsonOrNull(COIN_FILE + '.bak');
+  if (bak && typeof bak === 'object') {
+    _coinsLog('主文件损坏或不存在，已从 coins.json.bak 读取（未覆盖主文件）');
+    _lastCoins.value = bak;
+    return bak;
+  }
+
+  if (_lastCoins.value) {
+    _coinsLog('主文件与备份都不可用，沿用进程内最后一份快照（只读，不写回）');
+    return _lastCoins.value;
+  }
+
+  _coinsLog('没有任何可用数据，返回空白账本（首次使用属正常）');
+  return { day: dayKey(), minutes: 0, total: 0, spent: 0, unlocked: [] };
 }
 
 function writeCoins(v) {
-  try {
-    fs.mkdirSync(CONFIG_DIR, { recursive: true });
-    fs.writeFileSync(COIN_FILE, JSON.stringify(v), 'utf8');
-  } catch { /* ignore */ }
+  try { _atomicWriteCoins(v); _lastCoins.value = v; }
+  catch (e) { _coinsLog('写入失败: ' + (e && e.message)); }
 }
 
 // 夜间睡衣"用户覆盖"：用户在夜里手动切皮肤后，到明早 7 点前不再强制切回睡衣
@@ -859,7 +905,10 @@ async function loadLegacy(cfg, key) {
 function saveConfig(patch) {
   const next = mergeInto(readUserConfig(), isPlainObject(patch) ? patch : {}, DEFAULTS);
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2), 'utf8');
+  const tmp = CONFIG_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
+  if (fs.existsSync(CONFIG_FILE)) { try { fs.copyFileSync(CONFIG_FILE, CONFIG_FILE + '.bak'); } catch { /* ignore */ } }
+  fs.renameSync(tmp, CONFIG_FILE);
   return resolveConfig();
 }
 

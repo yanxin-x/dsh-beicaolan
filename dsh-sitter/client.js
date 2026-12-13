@@ -557,7 +557,7 @@ function todaySpecial(now) {
     const ACTIONS_NAMES = ['idle', 'blink', 'work', 'shake', 'cheer', 'attention', 'sleep', 'doze', 'escalate', 'prompt', 'dismiss', 'selftest', 'hover', 'say', 'outfit', 'ultra', 'dragtest', 'diag', 'dom', 'nothink', 'showthink', 'hidepet', 'showpet', 'hit'];
     const OUTFIT_COUNT = 4;
     const PLUGIN_VERSION = '1.0.10';
-    const BUILD_STAMP = '20261213-152343';
+    const BUILD_STAMP = '20261213-152806';
     const LOVE_PER_FLY = 20;       // 攒够 20 颗爱心就起飞一次
     const GIFT_FRAMES = 5;          // 礼物盒帧数（只取盒子够高、能盖满的 5 帧）
     const HOODIE_INDEX = 1;
@@ -1939,7 +1939,7 @@ function todaySpecial(now) {
           fetch(API_BASE + '/hello', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ v: '20261213-152343' }),
+            body: JSON.stringify({ v: '20261213-152806' }),
           }).catch(() => {});
         };
         beacon();
@@ -2478,7 +2478,7 @@ function todaySpecial(now) {
         fetch(API_BASE + '/selftest', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ v: '20261213-152343', results }),
+          body: JSON.stringify({ v: '20261213-152806', results }),
         }).catch(() => {});
       };
 
@@ -2583,7 +2583,7 @@ function todaySpecial(now) {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-              build: '20261213-152343',
+              build: '20261213-152806',
               form,
               formSpriteOk: typeof probe === 'string' && probe.indexOf('data:image') === 0,
               outfitForce: RT.outfitForce,
