@@ -117,3 +117,32 @@ node scripts/update_plugin.mjs --rollback
 
 **用户数据永远不在插件包里**：吉吉币/配置在 `~/.dsh/dsh-sitter/`，
 更新只替换 `node_modules/@local/dsh-sitter/`，两者物理隔离。
+
+## DSH 大版本升级后：插件会"消失"，一条命令救回来
+
+DSH 0.3.0 升级会把 profile 的 `dsh.profile.bundles` 里的**外部 bundle 登记冲掉**
+（`dependencies` 还在，插件文件也在，但不再被挂载）。表现是：桌宠不见了，
+插件列表里显示未启用，**但没有 incompatible 报错**——说明不是版本不兼容。
+
+救援（一条命令）：
+
+```text
+plugin_manager set_bundle  target=@local/dsh-sitter  enabled=true
+```
+
+然后用 F5 刷新页面。已实测：0.3.0-rc.1 上执行后宿主立即恢复，
+`config / coins / state / skins / cmd` 全部正常，吉吉币与解锁状态一条不丢。
+
+### 兼容范围声明
+
+`package.json` 里的 `dsh.engines.dsh` 现在声明为：
+
+```
+>=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0
+```
+
+**别写成 `>=0.2.2` 这种普通范围**：semver 规定普通范围**不匹配预发布版本**，
+而 DSH 当前是 `0.3.0-rc.1`，会被判成不兼容直接拒绝加载
+（`ds-harness-remote 0.6.4` 就是这么被挡下来的，它的范围全部截止在 `<0.3.0-0`）。
+
+确实需要新范围时，务必带上对应版本的预发布 comparator（如 `>=0.3.0-0`）。

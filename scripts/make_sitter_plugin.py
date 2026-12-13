@@ -199,7 +199,7 @@ BUILD_VERSION = _time.strftime('%Y%m%d-%H%M%S')
 # 开发者版：本地检出直接用 SITTER_DEV=1 构建，版本号带 -dev 后缀、界面带角标。
 # 发布版（推 tag 的那份）不带后缀，用户装到的就是干净版本。
 BUILD_IS_DEV = os.environ.get('SITTER_DEV') == '1'
-PLUGIN_VERSION = '1.0.8' if not BUILD_IS_DEV else '1.0.8-dev'
+PLUGIN_VERSION = '1.0.10' if not BUILD_IS_DEV else '1.0.10-dev'
 
 
 DETAIL_DOC = """# 贝草兰 · 桌上陪伴
@@ -245,8 +245,13 @@ PACKAGE = {
     'icon': './icon.png',
     'keywords': ['dsh', 'dsh-plugin', 'desktop-pet', 'pixel-art', 'companion'],
     'license': 'MIT',
+    # dsh.engines.dsh 声明兼容范围。注意 semver 的预发布语义：
+    # 普通范围（如 '>=0.2.2'）**不匹配** 0.3.0-rc.1 这类预发布版本，
+    # 会导致插件被 DSH 拒绝加载（ds-harness-remote 就是这么挂的）。
+    # 这里显式带上 0.3.x 的预发布 comparator，才能接受 0.3.0-rc.1。
     'engines': {'node': '>=22.12.0'},
     'dsh': {
+        'engines': {'dsh': '>=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0'},
         'bundle': {'patch': './cordis.patch.yml'},
         'client': {
             'platform': 'web',
